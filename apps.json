@@ -33,6 +33,16 @@
       "tintColor": "#F5C400",
       "versions": [
         {
+          "version": "1.1",
+          "buildVersion": "2",
+          "date": "2026-11-30",
+          "localizedDescription": "Загрузка видео в фоне и прогресс в Dynamic Island",
+          "downloadURL": "https://bayanbainyrasil-dotcom.github.io/my-apps/ipa/kz.nurasyl.studiomotor-1.1-2.ipa",
+          "size": 584323,
+          "sha256": "0af168e6ce1b30752a90da887f52d8429b0f259046c90135c3c9bf86806665bb",
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.0",
           "buildVersion": "1",
           "date": "2026-11-30",
