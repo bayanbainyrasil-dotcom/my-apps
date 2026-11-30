@@ -443,3 +443,20 @@ body {
 @media (forced-colors: active) {
   .btn-primary, .btn-row { border: 1px solid ButtonText; }
 }
+
+/* 30.11: кнопки — настоящие <button>, обновление через Mac */
+button.btn { border: 0; appearance: none; }
+button.btn[disabled] { opacity: 0.55; cursor: default; }
+.link-btn { border: 0; padding: 0; background: none; font: inherit; color: var(--sky); font-weight: 500; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+.app[data-state="error"] .btn-row { background: var(--sky); color: var(--on-sky); }
+.app[data-state="offline"] .ver, .app[data-state="error"] .when { color: var(--ink); }
+.working { color: var(--ink); }
+.spin {
+  width: 0.95rem; height: 0.95rem; border-radius: 50%;
+  border: 2px solid var(--line); border-top-color: var(--sky);
+  animation: spin 800ms linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.slots { margin: 0.75rem 0 0; color: var(--muted); font-size: 0.9375rem; max-width: 34rem; }
+.slots:empty { display: none; }
+@media (prefers-reduced-motion: reduce) { .spin { animation-duration: 2.4s; } }

@@ -1,36 +1,24 @@
 'use strict';
 
 /*
- * Мои приложения — страница обновлений.
- * Безопасность:
- *  - весь текст из apps.json выводится только через textContent (никакого innerHTML);
- *  - ссылки на .ipa и иконки принимаются только со своего сайта или из списка ALLOWED_HOSTS по https;
- *  - никаких внешних скриптов, шрифтов и счётчиков.
+ * Мои приложения — обновления приложений на iPhone через Mac.
+ * Mac сам собирает, подписывает и ставит приложения на iPhone по Wi-Fi (и продлевает 7-дневную подпись).
+ * Внутри приложения «Мои приложения» кнопки спрашивают Mac через встроенный мост
+ * window.webkit.messageHandlers.mac — пропуск к Mac хранится в связке ключей iOS, страница его не видит.
+ * В обычном браузере страница только показывает список.
+ * Безопасность: текст выводится только через textContent; внешних скриптов, шрифтов и счётчиков нет.
  */
 const CONFIG = {
   sourceFile: 'apps.json',
-  ALLOWED_HOSTS: [
-    'bayanbainyrasil-dotcom.github.io',
-    'github.com',
-    'objects.githubusercontent.com',
-    'release-assets.githubusercontent.com',
-  ],
+  ALLOWED_HOSTS: ['bayanbainyrasil-dotcom.github.io'],
   MAX_TEXT: 1500,
+  POLL_MS: 4000,
 };
 
 const $ = (id) => document.getElementById(id);
-const IS_LOCAL = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
+const MAC = window.webkit?.messageHandlers?.mac || null;   // есть только внутри приложения
 
 /* ---------- маленькие помощники ---------- */
-
-const store = {
-  get(key) {
-    try { return localStorage.getItem(key); } catch { return null; }
-  },
-  set(key, value) {
-    try { localStorage.setItem(key, value); } catch { /* приватный режим — просто не запоминаем */ }
-  },
-};
 
 function plural(n, one, few, many) {
   const m10 = n % 10;
@@ -63,97 +51,91 @@ function svgIcon(pathData) {
   return svg;
 }
 
-const dateFmt = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long' });
 const timeFmt = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' });
+const untilFmt = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 
-function formatDate(raw) {
-  const d = new Date(raw);
-  return Number.isNaN(d.getTime()) ? '' : dateFmt.format(d);
+function untilText(raw) {
+  const d = new Date(raw || '');
+  return Number.isNaN(d.getTime()) ? '' : untilFmt.format(d);
 }
 
-function formatSize(bytes) {
-  if (!Number.isFinite(bytes) || bytes <= 0) return '';
-  const mb = bytes / (1024 * 1024);
-  return mb >= 10 ? `${Math.round(mb)} МБ` : `${mb.toFixed(1).replace('.', ',')} МБ`;
+function daysLeft(raw) {
+  const t = Date.parse(raw || '');
+  return Number.isNaN(t) ? null : (t - Date.now()) / 86400e3;
 }
 
-/* ---------- проверка адресов ---------- */
-
-let sourceBase = null; // адрес папки, где лежит apps.json на GitHub (из sourceURL)
-let sourcePublicURL = null; // публичный адрес apps.json для SideStore
-
-/** Возвращает безопасный URL или null. */
 function safeURL(raw) {
   if (typeof raw !== 'string' || raw.length > 2048) return null;
   let url;
   try { url = new URL(raw, location.href); } catch { return null; }
-
-  // При локальном просмотре берём файлы с этого же компьютера, а не с GitHub.
-  if (IS_LOCAL && sourceBase && url.href.startsWith(sourceBase)) {
-    url = new URL(url.href.slice(sourceBase.length), location.href);
-  }
-
   if (url.origin === location.origin) return url;
   if (url.protocol === 'https:' && CONFIG.ALLOWED_HOSTS.includes(url.hostname)) return url;
   return null;
 }
 
-function installLink(ipaURL) {
-  return `sidestore://install?url=${encodeURIComponent(ipaURL.href)}`;
-}
-
 /* ---------- данные ---------- */
 
 function parseSource(json) {
-  if (!json || typeof json !== 'object' || !Array.isArray(json.apps)) {
-    throw new Error('в файле нет списка apps');
-  }
-  if (typeof json.sourceURL === 'string') {
-    try {
-      const pub = new URL(json.sourceURL);
-      sourceBase = new URL('.', pub).href;
-      sourcePublicURL = pub.protocol === 'https:' ? pub.href : null;
-    } catch { sourceBase = null; sourcePublicURL = null; }
-  }
-
+  if (!json || typeof json !== 'object' || !Array.isArray(json.apps)) throw new Error('в файле нет списка apps');
   const apps = [];
-  for (const raw of json.apps.slice(0, 50)) {
+  for (const raw of json.apps.slice(0, 20)) {
     const name = text(raw?.name, 60);
     const id = text(raw?.bundleIdentifier, 200);
-    const versions = Array.isArray(raw?.versions) ? raw.versions : [];
-    const latest = versions[0];
-    const version = text(latest?.version, 32);
-    const ipa = safeURL(latest?.downloadURL);
-    if (!name || !id || !version || !ipa) {
-      console.warn('Пропускаю запись: нет имени, id, версии или разрешённой ссылки', raw);
-      continue;
-    }
+    if (!name || !/^[a-z0-9.-]+$/i.test(id)) continue;
     const tint = text(raw.tintColor, 7).replace(/^#?/, '#');
     apps.push({
       name,
       id,
-      version,
-      build: text(latest.buildVersion, 32),
-      date: formatDate(latest.date),
-      size: formatSize(Number(latest.size)),
-      notes: text(latest.localizedDescription, CONFIG.MAX_TEXT),
-      ipa,
+      about: text(raw.localizedDescription, CONFIG.MAX_TEXT),
       icon: safeURL(raw.iconURL),
       tint: /^#[0-9a-f]{6}$/i.test(tint) ? tint : '#006E85',
-      demo: raw.demo === true,
+      self: id === 'kz.nurasyl.myapps',
     });
   }
-  return { apps, demo: json.demo === true };
+  return { apps };
 }
 
-function versionKey(app) {
-  return app.build ? `${app.version} (${app.build})` : app.version;
+/* ---------- связь с Mac ---------- */
+
+let source = null;   // список из apps.json
+let mac = null;      // последний ответ Mac: { online, apps: {bundle: {...}}, slots }
+let pollTimer = 0;
+
+async function askMac(action, bundleId) {
+  if (!MAC) return null;
+  try {
+    const r = await MAC.postMessage({ action, bundleId });
+    return r && typeof r === 'object' ? r : { online: false, error: 'пустой ответ' };
+  } catch (e) {
+    return { online: false, error: String(e?.message || e) };
+  }
 }
 
+function infoOf(app) {
+  return mac && mac.online && mac.apps && typeof mac.apps[app.id] === 'object' ? mac.apps[app.id] : null;
+}
+
+/** что показать для приложения: new | update | working | error | ok | offline | browser */
 function stateOf(app) {
-  const installed = store.get(`installed:${app.id}`);
-  if (!installed) return { state: 'new', installed: null };
-  return { state: installed === versionKey(app) ? 'ok' : 'update', installed };
+  if (!MAC) return 'browser';
+  if (!mac) return 'loading';
+  if (!mac.online || mac.http === 401) return 'offline';
+  const i = infoOf(app);
+  if (!i) return 'offline';
+  if (i.state === 'installing' || i.state === 'queued') return 'working';
+  if (i.state === 'error') return 'error';
+  if (!i.installed) return 'new';
+  if (i.newCode || i.installed !== i.latest) return 'update';
+  return 'ok';
+}
+
+function shortError(raw) {
+  const s = text(raw, 400);
+  if (/iPhone не/.test(s)) return 'Mac не видит iPhone. Подключись к той же Wi-Fi, что и Mac, и не выключай экран.';
+  if (/locked|заблок/i.test(s)) return 'iPhone был заблокирован. Разблокируй его и нажми «Повторить».';
+  if (/maximum|limit|3 app/i.test(s)) return 'На iPhone уже 3 своих приложения (лимит бесплатного Apple ID). Удали одно лишнее, например SideStore.';
+  if (/сборка/.test(s)) return 'Не собралось на Mac. Подробности — в журнале студии.';
+  return s.split(':')[0] ? `Не получилось: ${s.split(':')[0]}.` : 'Не получилось.';
 }
 
 /* ---------- отрисовка ---------- */
@@ -176,145 +158,194 @@ function renderIcon(app) {
 function letterIcon(app) {
   const span = el('span', 'icon icon-letter', app.name.charAt(0).toUpperCase());
   span.setAttribute('aria-hidden', 'true');
-  span.style.backgroundColor = app.tint; // CSSOM, разрешено политикой
+  span.style.backgroundColor = app.tint;
   return span;
 }
 
-function actionLink(app, label, className) {
-  const a = el('a', className, label);
-  a.href = installLink(app.ipa);
-  a.addEventListener('click', () => onInstall(app));
-  return a;
+function updateButton(app, label, className) {
+  const b = el('button', className, label);
+  b.type = 'button';
+  b.addEventListener('click', () => onUpdate(app, b));
+  return b;
 }
 
 function renderApp(app) {
-  const { state, installed } = stateOf(app);
+  const state = stateOf(app);
+  const i = infoOf(app);
   const li = el('li', 'app');
-  li.dataset.state = state;
+  li.dataset.state = state === 'working' ? 'update' : state;
 
   const meta = el('div', 'meta');
   meta.append(el('h3', 'name', app.name));
-
   const ver = el('p', 'ver');
-  if (state === 'update') {
-    const dot = el('span', 'new-dot');
-    dot.setAttribute('aria-hidden', 'true');
-    ver.append(dot, `${installed.split(' ')[0]} → ${app.version}`);
+  const when = el('p', 'when');
+
+  if (state === 'browser') {
+    ver.textContent = 'Ставит и обновляет Mac';
+    when.textContent = 'Кнопки — в приложении «Мои приложения» на iPhone.';
+  } else if (state === 'loading') {
+    ver.textContent = 'Спрашиваю Mac…';
+  } else if (state === 'offline') {
+    ver.textContent = 'Mac не на связи';
   } else {
-    ver.textContent = `Версия ${app.version}`;
+    if (state === 'update') {
+      const dot = el('span', 'new-dot');
+      dot.setAttribute('aria-hidden', 'true');
+      ver.append(dot, i.installed === i.latest ? `Новая сборка ${i.latest}` : `${i.installed} → ${i.latest}`);
+    } else {
+      ver.textContent = i.installed ? `Версия ${i.installed}` : `Ещё не стоит · есть ${i.latest}`;
+    }
+    const until = untilText(i.signedUntil);
+    if (state === 'working') when.textContent = i.state === 'queued' ? 'В очереди на Mac…' : 'Mac собирает и ставит, 1–3 минуты…';
+    else if (state === 'error') when.textContent = shortError(i.lastError);
+    else if (until) when.textContent = `Подпись до ${until}. Mac продлит сам.`;
   }
   meta.append(ver);
-
-  const whenParts = [app.date && `вышла ${app.date}`, app.size].filter(Boolean);
-  if (whenParts.length) meta.append(el('p', 'when', whenParts.join(', ')));
+  if (when.textContent) meta.append(when);
 
   const action = el('div', 'action');
-  if (state === 'ok') {
+  if (state === 'working') {
+    const w = el('span', 'ok working');
+    w.append(el('span', 'spin'), i.state === 'queued' ? 'Ждёт' : 'Ставлю');
+    w.setAttribute('role', 'status');
+    action.append(w);
+  } else if (state === 'ok') {
     const ok = el('span', 'ok');
     ok.append(svgIcon('M5 12.5l4.5 4.5L19 7.5'), 'Последняя');
     action.append(ok);
-  } else {
-    action.append(actionLink(app, state === 'new' ? 'Установить' : 'Обновить', 'btn btn-row'));
+  } else if (state === 'new' || state === 'update' || state === 'error') {
+    action.append(updateButton(app, state === 'new' ? 'Установить' : state === 'error' ? 'Повторить' : 'Обновить', 'btn btn-row'));
   }
 
-  const notes = el('details', 'notes');
-  notes.append(el('summary', '', `Что нового в ${app.version}`));
-  notes.append(el('p', '', app.notes || 'Описание не добавлено.'));
-  const links = el('div', 'small-links');
-  if (state === 'ok') links.append(actionLink(app, 'Переустановить', 'link'));
-  const dl = el('a', 'link', 'Скачать .ipa');
-  dl.href = app.ipa.href;
-  dl.setAttribute('download', '');
-  dl.rel = 'noreferrer';
-  links.append(dl);
-  notes.append(links);
+  li.append(renderIcon(app), meta, action);
 
-  li.append(renderIcon(app), meta, action, notes);
+  if (app.about || state === 'ok') {
+    const notes = el('details', 'notes');
+    notes.append(el('summary', '', 'Подробнее'));
+    if (app.about) notes.append(el('p', '', app.about));
+    if (state === 'ok') {
+      const links = el('div', 'small-links');
+      links.append(updateButton(app, 'Переустановить и продлить подпись', 'link link-btn'));
+      notes.append(links);
+    }
+    li.append(notes);
+  }
   return li;
 }
 
-function renderHero(apps) {
+function renderHero() {
   const status = $('status');
   const detail = $('detail');
   const primary = $('primary');
   primary.hidden = true;
+  const apps = source ? source.apps : [];
 
-  const withState = apps.map((app) => ({ app, ...stateOf(app) }));
-  const updates = withState.filter((x) => x.state === 'update');
-  const fresh = withState.filter((x) => x.state === 'new');
-
-  if (!apps.length) {
-    status.textContent = 'Здесь пока пусто';
-    detail.textContent = 'Добавь первое приложение: python3 tools/release.py путь/к/App.ipa';
+  if (!MAC) {
+    status.textContent = 'Обновляет Mac';
+    detail.textContent = 'Mac сам ставит новые версии на iPhone и продлевает подпись. Кнопка «Обновить» есть в приложении «Мои приложения».';
+    return;
+  }
+  if (!mac) { status.textContent = 'Спрашиваю Mac…'; detail.textContent = ''; return; }
+  if (!mac.online || mac.http === 401) {
+    status.textContent = 'Mac не на связи';
+    detail.textContent = mac.http === 401
+      ? 'Mac не узнал это приложение. Он поставит новую сборку сам, когда будет рядом.'
+      : 'Включи Mac и не давай ему уснуть. Дома iPhone связывается с ним по Wi-Fi, вне дома — через интернет.';
     return;
   }
 
-  if (updates.length) {
-    const n = updates.length;
+  const rows = apps.map((app) => ({ app, state: stateOf(app), info: infoOf(app) }));
+  const working = rows.filter((x) => x.state === 'working');
+  const todo = rows.filter((x) => ['update', 'new', 'error'].includes(x.state));
+
+  if (working.length) {
+    status.textContent = 'Mac ставит…';
+    detail.textContent = `«${working[0].app.name}» — сборка и установка занимают 1–3 минуты. iPhone держи рядом и разблокированным.`;
+    return;
+  }
+  if (todo.length) {
+    const n = todo.length;
     status.textContent = `${n} ${plural(n, 'обновление', 'обновления', 'обновлений')} ${plural(n, 'готово', 'готовы', 'готово')}`;
-    detail.textContent = n === 1
-      ? `${updates[0].app.name}: ${updates[0].installed.split(' ')[0]} → ${updates[0].app.version}`
-      : 'Обновляй по одному: SideStore ставит приложения по очереди.';
-    setPrimary(updates[0].app, `Обновить «${updates[0].app.name}»`);
-    return;
-  }
-
-  if (fresh.length) {
-    status.textContent = 'Можно установить';
-    detail.textContent = fresh.length === 1
-      ? `${fresh[0].app.name} ещё не стоит на этом iPhone.`
-      : `${fresh.length} ${plural(fresh.length, 'приложение', 'приложения', 'приложений')} ещё не стоят на этом iPhone.`;
-    setPrimary(fresh[0].app, `Установить «${fresh[0].app.name}»`);
+    detail.textContent = 'Mac соберёт и поставит поверх старой версии. Данные приложения сохранятся.';
+    const p = updateButton(todo[0].app, `Обновить «${todo[0].app.name}»`, 'btn btn-primary');
+    p.id = 'primary';
+    primary.replaceWith(p);
     return;
   }
 
   status.textContent = 'Всё свежее';
-  detail.textContent = 'На iPhone стоят последние версии.';
+  const left = rows.map((x) => daysLeft(x.info?.signedUntil)).filter((d) => d !== null);
+  const min = left.length ? Math.min(...left) : null;
+  detail.textContent = min !== null && min > 0
+    ? `Подпись действует ещё ${Math.floor(min)} ${plural(Math.floor(min), 'день', 'дня', 'дней')}. Mac продлит её сам ночью заранее.`
+    : 'На iPhone стоят последние версии.';
 }
 
-function setPrimary(app, label) {
-  const old = $('primary');
-  const fresh = actionLink(app, label, 'btn btn-primary');
-  fresh.id = 'primary';
-  old.replaceWith(fresh);
+function renderSlots() {
+  const s = $('slots');
+  if (!s) return;
+  const used = mac?.slots?.used;
+  s.textContent = Number.isFinite(used)
+    ? `Бесплатный Apple ID держит на iPhone не больше 3 своих приложений. Mac ведёт ${used}. SideStore тоже занимает место — если он больше не нужен, удали его с iPhone.`
+    : 'Бесплатный Apple ID держит на iPhone не больше 3 своих приложений. SideStore тоже занимает место — если он больше не нужен, удали его с iPhone.';
 }
 
-function render(data) {
+function render() {
   const list = $('apps');
-  list.replaceChildren(...data.apps.map(renderApp));
-  if (!data.apps.length) {
-    const li = el('li', 'empty', 'Список пуст. Новая сборка появится здесь после команды release.py.');
-    list.append(li);
-  }
-  $('demo').hidden = !(data.demo || data.apps.some((a) => a.demo));
-  if (sourcePublicURL && !IS_LOCAL) {
-    $('add-source').href = `sidestore://source?url=${encodeURIComponent(sourcePublicURL)}`;
-  }
-  renderHero(data.apps);
+  const apps = source ? source.apps : [];
+  list.replaceChildren(...apps.map(renderApp));
+  if (!apps.length) list.append(el('li', 'empty', 'Список пуст.'));
+  renderHero();
+  renderSlots();
 }
 
 /* ---------- действия ---------- */
 
-let lastData = null;
 let toastTimer = 0;
-
 function toast(message) {
   const t = $('toast');
   t.textContent = message;
   t.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.hidden = true; }, 6000);
+  toastTimer = setTimeout(() => { t.hidden = true; }, 7000);
 }
 
-function onInstall(app) {
-  // Запоминаем, какую версию ты поставил. Если SideStore не откроется — подскажем.
-  store.set(`installed:${app.id}`, versionKey(app));
-  setTimeout(() => {
-    if (document.visibilityState === 'visible') {
-      toast('SideStore не открылся. Открой эту страницу на iPhone, где установлен SideStore.');
+async function onUpdate(app, button) {
+  if (!MAC) { toast('Обновлять можно из приложения «Мои приложения» на iPhone.'); return; }
+  button.disabled = true;
+  button.setAttribute('aria-busy', 'true');
+  const r = await askMac('update', app.id);
+  if (r?.status) mac = { ...r.status, http: 200, online: true };
+  if (!r || r.online === false) toast('Mac не ответил. Проверь, что он включён, и попробуй ещё раз.');
+  else if (r.http === 401) toast('Mac не узнал это приложение.');
+  else if (r.ok === false) toast(r.note || r.error || 'Mac отказался.');
+  else if (app.self) toast('Mac ставит новую версию этого приложения. Оно закроется само — потом открой его снова.');
+  else toast(`Mac начал ставить «${app.name}». Держи iPhone рядом и разблокированным.`);
+  render();
+  schedulePoll();
+}
+
+function busy() {
+  return !!(mac && mac.online && source && source.apps.some((a) => stateOf(a) === 'working'));
+}
+
+function schedulePoll() {
+  clearTimeout(pollTimer);
+  if (busy() && document.visibilityState === 'visible') pollTimer = setTimeout(refreshMac, CONFIG.POLL_MS);
+}
+
+async function refreshMac() {
+  if (!MAC) return;
+  const before = new Map((source?.apps || []).map((a) => [a.id, stateOf(a)]));
+  mac = await askMac('status');
+  if (mac && mac.online && mac.http === 200) {
+    for (const a of source?.apps || []) {
+      if (before.get(a.id) === 'working' && stateOf(a) === 'ok') toast(`«${a.name}» обновлено ✓`);
+      if (before.get(a.id) === 'working' && stateOf(a) === 'error') toast(`«${a.name}»: ${shortError(infoOf(a)?.lastError)}`);
     }
-    if (lastData) render(lastData);
-  }, 1600);
+  }
+  render();
+  schedulePoll();
 }
 
 async function load() {
@@ -322,20 +353,20 @@ async function load() {
   const mark = $('mark');
   btn.setAttribute('aria-busy', 'true');
   mark.classList.remove('is-turning');
-  void mark.getBoundingClientRect(); // перезапуск анимации
+  void mark.getBoundingClientRect();
   mark.classList.add('is-turning');
-
   try {
     const res = await fetch(CONFIG.sourceFile, { cache: 'no-store', credentials: 'same-origin' });
     if (!res.ok) throw new Error(`сервер ответил ${res.status}`);
-    lastData = parseSource(await res.json());
-    render(lastData);
+    source = parseSource(await res.json());
+    render();
+    await refreshMac();
     const time = timeFmt.format(new Date());
     $('checked').textContent = time;
     btn.setAttribute('aria-label', `Проверить снова. Последняя проверка в ${time}`);
   } catch (err) {
     $('status').textContent = 'Список не загрузился';
-    $('detail').textContent = `Не открылся apps.json: ${err.message}. Проверь интернет или запущен ли сервер, и нажми «Проверить».`;
+    $('detail').textContent = `Не открылся apps.json: ${err.message}. Нажми «Проверить».`;
     $('primary').hidden = true;
     $('checked').textContent = 'Проверить';
     btn.removeAttribute('aria-label');
@@ -347,21 +378,10 @@ async function load() {
 function init() {
   $('check').addEventListener('click', load);
   $('mark').addEventListener('animationend', (e) => e.currentTarget.classList.remove('is-turning'));
-
-  const sourceAbs = new URL(CONFIG.sourceFile, location.href).href;
-  const add = $('add-source');
-  add.href = `sidestore://source?url=${encodeURIComponent(sourceAbs)}`;
-  if (IS_LOCAL) {
-    add.addEventListener('click', (e) => {
-      e.preventDefault();
-      toast('Список добавляется в SideStore, когда сайт опубликован на GitHub. Сейчас он открыт только на этом компьютере.');
-    });
-  }
-
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && lastData) load();
+    if (document.visibilityState === 'visible' && source) refreshMac();
+    else clearTimeout(pollTimer);
   });
-
   load();
 }
 

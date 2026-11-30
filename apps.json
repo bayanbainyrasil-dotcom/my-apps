@@ -2,58 +2,26 @@
   "name": "Нұрасыл — мои приложения",
   "identifier": "kz.nurasyl.apps",
   "sourceURL": "https://bayanbainyrasil-dotcom.github.io/my-apps/apps.json",
-  "subtitle": "Мои приложения для iPhone",
+  "subtitle": "Ставит и обновляет Mac",
   "tintColor": "#006E85",
   "apps": [
     {
-      "name": "Обновления",
+      "name": "Мои приложения",
       "bundleIdentifier": "kz.nurasyl.myapps",
       "developerName": "Нұрасыл",
-      "localizedDescription": "",
+      "localizedDescription": "Здесь видно, какие версии стоят на iPhone, и можно попросить Mac обновить приложение.",
       "tintColor": "#006E85",
-      "versions": [
-        {
-          "version": "1.0",
-          "buildVersion": "1",
-          "date": "2026-11-30",
-          "localizedDescription": "Первая версия",
-          "downloadURL": "https://bayanbainyrasil-dotcom.github.io/my-apps/ipa/kz.nurasyl.myapps-1.0-1.ipa",
-          "size": 79963,
-          "sha256": "86d0ea1322d5f66e0f4519a24e8914821c833a137360b3b67c29b953a5680c02",
-          "minOSVersion": "17.0"
-        }
-      ],
-      "iconURL": "https://bayanbainyrasil-dotcom.github.io/my-apps/icons/kz.nurasyl.myapps.png"
+      "iconURL": "https://bayanbainyrasil-dotcom.github.io/my-apps/icons/kz.nurasyl.myapps.png",
+      "via": "mac"
     },
     {
       "name": "Студия Мотор",
       "bundleIdentifier": "kz.nurasyl.studiomotor",
       "developerName": "Нұрасыл",
-      "localizedDescription": "Студия Мотор: ролики, комментарии и ответы для @motor_sng и @motors_kz. Открывает студию на Mac по защищённой ссылке.",
+      "localizedDescription": "Студия Мотор: ролики, комментарии и ответы для @motor_sng и @motors_kz.",
       "tintColor": "#F5C400",
-      "versions": [
-        {
-          "version": "1.1",
-          "buildVersion": "2",
-          "date": "2026-11-30",
-          "localizedDescription": "Загрузка видео в фоне и прогресс в Dynamic Island",
-          "downloadURL": "https://bayanbainyrasil-dotcom.github.io/my-apps/ipa/kz.nurasyl.studiomotor-1.1-2.ipa",
-          "size": 584323,
-          "sha256": "0af168e6ce1b30752a90da887f52d8429b0f259046c90135c3c9bf86806665bb",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.0",
-          "buildVersion": "1",
-          "date": "2026-11-30",
-          "localizedDescription": "Первая версия",
-          "downloadURL": "https://bayanbainyrasil-dotcom.github.io/my-apps/ipa/kz.nurasyl.studiomotor-1.0-1.ipa",
-          "size": 476695,
-          "sha256": "d498cb7b9d02fa4f41ea5919a9ea131c7cccb56c297108baa63c00a18f46461d",
-          "minOSVersion": "17.0"
-        }
-      ],
-      "iconURL": "https://bayanbainyrasil-dotcom.github.io/my-apps/icons/kz.nurasyl.studiomotor.png"
+      "iconURL": "https://bayanbainyrasil-dotcom.github.io/my-apps/icons/kz.nurasyl.studiomotor.png",
+      "via": "mac"
     }
   ],
   "news": []
