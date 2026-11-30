@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https://bayanbainyrasil-dotcom.github.io; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#EDF1F5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E1822" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-title" content="Мои приложения">
+<title>Мои приложения</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/touch-icon.png">
+<link rel="preload" href="assets/fonts/unbounded-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/app.js" defer></script>
+</head>
+<body>
+<div class="page">
+  <header class="top">
+    <svg class="mark" id="mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+      <path d="M32 58V31M32 31C32 18 23 11 14.5 14.5 7 17.6 7.6 29 15 30.4c5.2 1 7.6-5 3.6-7.4M32 31C32 18 41 11 49.5 14.5 57 17.6 56.4 29 49 30.4c-5.2 1-7.6-5-3.6-7.4M32 47c-3.5-3.6-9.5-3.4-11.6.6-1.6 3 .4 6.6 3.7 6.4M32 47c3.5-3.6 9.5-3.4 11.6.6 1.6 3-.4 6.6-3.7 6.4"/>
+    </svg>
+    <p class="owner">Мои приложения</p>
+    <button class="check" id="check" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg>
+      <span id="checked">Проверить</span>
+    </button>
+  </header>
+
+  <main>
+    <section class="hero" aria-live="polite">
+      <h1 class="status" id="status">Проверяю…</h1>
+      <p class="detail" id="detail"></p>
+      <a class="btn btn-primary" id="primary" hidden></a>
+    </section>
+
+    <p class="demo" id="demo" hidden>Сейчас здесь примеры. Добавь первое своё приложение командой из инструкции, и они пропадут.</p>
+
+    <section class="list" aria-labelledby="list-title">
+      <h2 class="list-title" id="list-title">Приложения</h2>
+      <ul class="apps" id="apps"></ul>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <details class="how">
+      <summary>Как это работает</summary>
+      <ol>
+        <li>Новую сборку добавляешь командой <code>release.py</code> на Mac и публикуешь папку на GitHub.</li>
+        <li>Открываешь эту страницу на iPhone и нажимаешь «Обновить».</li>
+        <li>SideStore скачивает сборку, подписывает её твоим Apple ID и ставит поверх старой. Данные приложения остаются.</li>
+      </ol>
+    </details>
+    <a class="link" id="add-source" href="#">Добавить список в SideStore</a>
+  </footer>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>
