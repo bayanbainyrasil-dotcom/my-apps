@@ -290,6 +290,15 @@ function renderSlots() {
     : 'Бесплатный Apple ID держит на iPhone не больше 3 своих приложений. SideStore тоже занимает место — если он больше не нужен, удали его с iPhone.';
 }
 
+function renderVia() {
+  const v = $('via');
+  if (!v) return;
+  v.textContent = !MAC || !mac ? ''
+    : !mac.online ? 'Связи с Mac нет ни по Wi-Fi, ни через интернет.'
+    : mac.via === 'lan' ? 'Связь с Mac: напрямую по домашнему Wi-Fi.'
+    : 'Связь с Mac: через интернет. Работает с VPN и без него, но без VPN бывает медленно.';
+}
+
 function render() {
   const list = $('apps');
   const apps = source ? source.apps : [];
@@ -297,6 +306,7 @@ function render() {
   if (!apps.length) list.append(el('li', 'empty', 'Список пуст.'));
   renderHero();
   renderSlots();
+  renderVia();
 }
 
 /* ---------- действия ---------- */
@@ -315,7 +325,7 @@ async function onUpdate(app, button) {
   button.disabled = true;
   button.setAttribute('aria-busy', 'true');
   const r = await askMac('update', app.id);
-  if (r?.status) mac = { ...r.status, http: 200, online: true };
+  if (r?.status) mac = { ...r.status, http: 200, online: true, via: r.via };
   if (!r || r.online === false) toast('Mac не ответил. Проверь, что он включён, и попробуй ещё раз.');
   else if (r.http === 401) toast('Mac не узнал это приложение.');
   else if (r.ok === false) toast(r.note || r.error || 'Mac отказался.');

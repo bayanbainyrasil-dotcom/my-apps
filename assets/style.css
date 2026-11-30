@@ -460,3 +460,5 @@ button.btn[disabled] { opacity: 0.55; cursor: default; }
 .slots { margin: 0.75rem 0 0; color: var(--muted); font-size: 0.9375rem; max-width: 34rem; }
 .slots:empty { display: none; }
 @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 2.4s; } }
+.via { margin: 1rem 0 0; color: var(--muted); font-size: 0.875rem; }
+.via:empty { display: none; }
